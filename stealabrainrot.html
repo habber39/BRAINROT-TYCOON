@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brain Rot Tycoon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f0f1a;
+            color: #e4e4e7;
+            background-image: radial-gradient(at 0% 0%, hsla(245, 60%, 15%, 1) 0, transparent 50%),
+                             radial-gradient(at 100% 100%, hsla(275, 60%, 15%, 1) 0, transparent 50%);
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .hidden {
+            display: none;
+        }
+        .glow-button {
+            box-shadow: 0 0 10px rgba(100, 255, 218, 0.5);
+            transition: box-shadow 0.3s ease-in-out;
+        }
+        .glow-button:hover {
+            box-shadow: 0 0 20px rgba(100, 255, 218, 0.8);
+        }
+        .machine {
+            position: relative;
+            background-color: #2a2a3e;
+            border: 2px solid #3f3f5a;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.5);
+        }
+        .machine-output {
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 40px;
+            background-color: #0f0f1a;
+            border: 2px solid #3f3f5a;
+            border-radius: 50%;
+        }
+        @keyframes pop-in {
+            0% { transform: scale(0); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+        .brainrot-item {
+            animation: pop-in 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+        .tooltip {
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            transform: translateX(-50%);
+            left: 50%;
+            bottom: 100%;
+            z-index: 10;
+        }
+        .brainrot-wrapper:hover .tooltip {
+            opacity: 1;
+        }
+        .fuse-slot {
+            width: 80px;
+            height: 80px;
+            background-color: #2a2a3e;
+            border: 2px dashed #52525b;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            transition: border-color 0.2s;
+        }
+        .fuse-slot.hover-active {
+            border-color: #a855f7;
+            background-color: #4a4a6e;
+        }
+        .fuse-slot .brainrot-item {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .secret-button {
+            background-color: #ffc400;
+            color: #1a1a2e;
+            font-weight: bold;
+        }
+        .secret-button.unavailable {
+            background-color: #8c8c8c;
+            cursor: not-allowed;
+        }
+        .rarity-common { color: #8c8c8c; }
+        .rarity-rare { color: #2563eb; }
+        .rarity-epic { color: #a855f7; }
+        .rarity-legendary { color: #eab308; }
+        .rarity-mythic { color: #f43f5e; }
+        .rarity-brainrot-god { color: #ef4444; }
+        .rarity-secret { color: #3b82f6; }
+        .rarity-mythic-lucky { color: #16a34a; }
+        .rarity-brainrot-god-lucky { color: #00ff00; }
+        .rarity-secret-lucky { color: #00ffff; }
+        .rarity-mystery-brainrot { color: #e4e4e7; }
+        .chart-bar { transition: height 0.5s ease-out; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Game Container -->
+    <div class="container bg-gray-800 rounded-2xl shadow-2xl p-8 space-y-8 border border-gray-700">
+
+        <!-- Header -->
+        <h1 class="text-4xl font-extrabold text-center text-white mb-2">Brain Rot Tycoon</h1>
+        <p class="text-center text-sm text-gray-400">Collect Brain Rot to generate wealth!</p>
+
+        <!-- Money Display & Stats -->
+        <div class="bg-gray-700 p-6 rounded-xl border border-gray-600 shadow-inner flex flex-col items-center">
+            <div class="flex items-center space-x-2">
+                <span class="text-4xl font-bold text-yellow-400">$</span>
+                <span id="money-counter" class="text-4xl font-bold text-yellow-400">0.00</span>
+            </div>
+            <p class="text-sm text-gray-400 mt-1">
+                Money per second: <span id="mps-counter" class="font-bold text-green-400">0.00</span>
+            </p>
+            <p class="text-sm text-gray-400 mt-1">
+                Rebirths: <span id="rebirth-counter" class="font-bold text-pink-400">0</span>
+            </p>
+        </div>
+
+        <!-- Main Action Section -->
+        <div class="flex flex-col items-center space-y-4">
+            <div class="machine w-40 h-40 flex items-center justify-center">
+                <span class="text-lg text-gray-400">Brain Rot Machine</span>
+                <div class="machine-output"></div>
+            </div>
+            <button id="buy-brainrot-button" class="bg-purple-600 text-white px-8 py-4 rounded-full font-bold text-lg hover:bg-purple-700 transition-colors duration-200 glow-button">
+                Buy Brain Rot ($50)
+            </button>
+            <p id="cost-display" class="text-gray-400 text-sm">Next Brain Rot will cost $50.00.</p>
+        </div>
+        
+        <!-- Luck Upgrades Section -->
+        <div class="space-y-4 text-center">
+            <h2 class="text-2xl font-semibold text-white">Luck Upgrades</h2>
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <button id="2x-luck-button" class="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700 transition-colors">
+                    2x Luck ($500k)
+                    <p id="luck2x-timer" class="text-xs mt-1"></p>
+                </button>
+                <button id="4x-luck-button" class="bg-green-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-green-700 transition-colors">
+                    4x Luck ($1M)
+                    <p id="luck4x-timer" class="text-xs mt-1"></p>
+                </button>
+            </div>
+        </div>
+
+        <!-- Secret Event Section -->
+        <div class="space-y-4 text-center">
+            <p id="secret-timer" class="text-lg font-bold text-yellow-400">Next Secret in: 3:00</p>
+            <button id="secret-buy-button" class="px-8 py-4 rounded-full text-lg opacity-50 cursor-not-allowed unavailable" disabled>
+                Buy Secret Brain Rot ($250,000)
+            </button>
+        </div>
+
+        <!-- Rebirth Section -->
+        <div class="space-y-4 text-center">
+            <button id="rebirth-button" class="bg-red-600 text-white px-8 py-4 rounded-full font-bold text-lg hover:bg-red-700 transition-colors duration-200 opacity-50 cursor-not-allowed" disabled>
+                Rebirth ($10,000)
+            </button>
+            <p class="text-sm text-gray-400">Rebirth to get a permanent 10% money multiplier!</p>
+        </div>
+
+        <!-- Fuse Machine Section -->
+        <div class="space-y-4">
+            <h2 class="text-2xl font-semibold text-white">Fuse Machine</h2>
+            <div class="bg-gray-700 p-4 rounded-xl border border-gray-600 flex flex-wrap gap-4 justify-center items-center">
+                <div id="fuse-slot-1" class="fuse-slot"></div>
+                <div id="fuse-slot-2" class="fuse-slot"></div>
+                <div id="fuse-slot-3" class="fuse-slot"></div>
+                <div id="fuse-slot-4" class="fuse-slot"></div>
+                <button id="fuse-button" class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-indigo-700 transition-colors opacity-50 cursor-not-allowed" disabled>
+                    Fuse!
+                </button>
+                <div id="fuse-output" class="text-center text-white text-lg font-bold hidden"></div>
+            </div>
+        </div>
+
+        <!-- Index Section -->
+        <div class="space-y-4">
+            <h2 class="text-2xl font-semibold text-white">Brain Rot Index</h2>
+            <div id="brainrot-index" class="bg-gray-700 p-4 rounded-xl border border-gray-600 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 max-h-96 overflow-y-auto">
+                <!-- Index will be dynamically generated here -->
+            </div>
+        </div>
+
+        <!-- Inventory / Collected Brain Rot -->
+        <div class="space-y-4">
+            <h2 class="text-2xl font-semibold text-white">Your Brain Rot Collection</h2>
+            <div id="brainrot-list" class="flex flex-wrap gap-4 p-4 rounded-xl bg-gray-700 border border-gray-600 min-h-[100px]">
+                <!-- Brain Rot items will be displayed here -->
+            </div>
+        </div>
+
+        <!-- Collection Plot -->
+        <div class="space-y-4">
+            <h2 class="text-2xl font-semibold text-white">Collection Plot</h2>
+            <div class="bg-gray-700 p-4 rounded-xl border border-gray-600">
+                <canvas id="collection-chart" class="w-full h-48"></canvas>
+                <div id="chart-legend" class="flex justify-center flex-wrap gap-x-4 gap-y-2 text-xs mt-4"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal for messages -->
+    <div id="modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center hidden">
+        <div class="bg-gray-800 p-8 rounded-xl border border-gray-700 text-center space-y-4">
+            <p id="modal-message" class="text-white text-lg"></p>
+            <button id="modal-close-button" class="bg-purple-600 text-white px-6 py-2 rounded-full font-bold hover:bg-purple-700 transition-colors">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game Logic ---
+        const moneyCounter = document.getElementById('money-counter');
+        const mpsCounter = document.getElementById('mps-counter');
+        const rebirthCounter = document.getElementById('rebirth-counter');
+        const buyButton = document.getElementById('buy-brainrot-button');
+        const rebirthButton = document.getElementById('rebirth-button');
+        const luck2xButton = document.getElementById('2x-luck-button');
+        const luck4xButton = document.getElementById('4x-luck-button');
+        const luck2xTimerDisplay = document.getElementById('luck2x-timer');
+        const luck4xTimerDisplay = document.getElementById('luck4x-timer');
+        const costDisplay = document.getElementById('cost-display');
+        const brainrotList = document.getElementById('brainrot-list');
+        const brainrotIndex = document.getElementById('brainrot-index');
+        const secretTimerDisplay = document.getElementById('secret-timer');
+        const secretBuyButton = document.getElementById('secret-buy-button');
+        const fuseSlots = [
+            document.getElementById('fuse-slot-1'),
+            document.getElementById('fuse-slot-2'),
+            document.getElementById('fuse-slot-3'),
+            document.getElementById('fuse-slot-4')
+        ];
+        const fuseButton = document.getElementById('fuse-button');
+        const fuseOutput = document.getElementById('fuse-output');
+        const chartCanvas = document.getElementById('collection-chart');
+        const chartLegend = document.getElementById('chart-legend');
+        const ctx = chartCanvas.getContext('2d');
+        const modal = document.getElementById('modal');
+        const modalMessage = document.getElementById('modal-message');
+        const modalCloseButton = document.getElementById('modal-close-button');
+
+        let money = 100;
+        let moneyPerSecond = 0;
+        let brainrotCost = 50;
+        let brainrotCollection = {};
+        let rebirths = 0;
+        let moneyMultiplier = 1;
+        let rebirthCost = 10000;
+        let luckLevel = 1;
+        let luckTimer;
+        let secretCost = 250000;
+        let secretTimeLeft = 180; // 3 minutes for secret event
+        let secretTimerInterval;
+        let fuseItems = [];
+
+        // Define the different types of Brain Rot
+        const brainrotTypes = {
+            'Talpa Di Fero': { mps: 9, cost: 1000, rarity: 'Common', chance: 0.1, icon: '🪨' },
+            'Svinina Bombardino': { mps: 10, cost: 1200, rarity: 'Common', chance: 0.1, icon: '💣' },
+            'Pipi Kiwi': { mps: 13, cost: 1500, rarity: 'Common', chance: 0.1, icon: '🥝' },
+            'Pipi Corni': { mps: 14, cost: 1700, rarity: 'Common', chance: 0.1, icon: '🌽' },
+            'Trippi Troppi': { mps: 15, cost: 2000, rarity: 'Rare', chance: 0.05, icon: '🎵' },
+            'Tung Tung Tung Sahur': { mps: 25, cost: 3000, rarity: 'Rare', chance: 0.05, icon: '🥁' },
+            'Gangster Footera': { mps: 30, cost: 4000, rarity: 'Rare', chance: 0.05, icon: '🕶️' },
+            'Bandito Bobritto': { mps: 35, cost: 4500, rarity: 'Rare', chance: 0.05, icon: '🕺' },
+            'Boneca Ambalabu': { mps: 40, cost: 5000, rarity: 'Rare', chance: 0.05, icon: '🩰' },
+            'Cacto Hipopotamo': { mps: 50, cost: 6500, rarity: 'Rare', chance: 0.05, icon: '🌵' },
+            'Ta Ta Ta Ta Sahur': { mps: 55, cost: 7500, rarity: 'Rare', chance: 0.05, icon: '🎶' },
+            'Tric Trac Baraboom': { mps: 65, cost: 9000, rarity: 'Rare', chance: 0.05, icon: '💥' },
+            'Pipi Avocado': { mps: 70, cost: 9500, rarity: 'Rare', chance: 0.05, icon: '🥑' },
+            'Cappuccino Assassino': { mps: 75, cost: 10000, rarity: 'Epic', chance: 0.02, icon: '☕' },
+            'Brr Brr Patapim': { mps: 100, cost: 15000, rarity: 'Epic', chance: 0.02, icon: '🧊' },
+            'Trulimero Trulicina': { mps: 125, cost: 20000, rarity: 'Epic', chance: 0.02, icon: '🎈' },
+            'Bambini Crostini': { mps: 130, cost: 22500, rarity: 'Epic', chance: 0.02, icon: '🍪' },
+            'Bananita Dolphinita': { mps: 150, cost: 25000, rarity: 'Epic', chance: 0.02, icon: '🐬' },
+            'Perochello Lemonchello': { mps: 160, cost: 27500, rarity: 'Epic', chance: 0.02, icon: '🍋' },
+            'Brri Brri Bicus Dicus Bombicus': { mps: 175, cost: 30000, rarity: 'Epic', chance: 0.02, icon: '🤯' },
+            'Avocadini Guffo': { mps: 225, cost: 35000, rarity: 'Epic', chance: 0.02, icon: '🦉' },
+            'Salamino Penguino': { mps: 250, cost: 40000, rarity: 'Epic', chance: 0.02, icon: '🐧' },
+            'Ti Ti Ti Sahur': { mps: 225, cost: 37500, rarity: 'Epic', chance: 0.02, icon: '💃' },
+            'Burbaloni Loliloli': { mps: 200, cost: 35000, rarity: 'Legendary', chance: 0.005, icon: '🤡' },
+            'Chimpazini Bananini': { mps: 300, cost: 50000, rarity: 'Legendary', chance: 0.005, icon: '🍌' },
+            'Ballerina Cappuccina': { mps: 500, cost: 100000, rarity: 'Legendary', chance: 0.005, icon: '👯' },
+            'Chef Crabracadabra': { mps: 600, cost: 150000, rarity: 'Legendary', chance: 0.005, icon: '🦀' },
+            'Lionel Cactuseli': { mps: 650, cost: 175000, rarity: 'Legendary', chance: 0.005, icon: '🌵' },
+            'Glorbo Fruttodrillo': { mps: 750, cost: 200000, rarity: 'Legendary', chance: 0.005, icon: '🐊' },
+            'Blueberrini Octopusini': { mps: 1000, cost: 250000, rarity: 'Legendary', chance: 0.005, icon: '🐙' },
+            'Strawberelli Flamingelli': { mps: 1100, cost: 275000, rarity: 'Legendary', chance: 0.005, icon: '🍓' },
+            'Pandaccini Bananini': { mps: 1200, cost: 300000, rarity: 'Legendary', chance: 0.005, icon: '🐼' },
+            'Cocosini Mama': { mps: 1200, cost: 285000, rarity: 'Legendary', chance: 0.005, icon: '🥥' },
+            'Sigma Boy': { mps: 1300, cost: 325000, rarity: 'Legendary', chance: 0.005, icon: '🗿' },
+            'Pi Pi Watermelon': { mps: 1300, cost: 135000, rarity: 'Legendary', chance: 0.005, icon: '🍉' },
+            'Frigo Camelo': { mps: 1400, cost: 300000, rarity: 'Mythic', chance: 0.0005, icon: '🐪' },
+            'Orangutini Ananassini': { mps: 1700, cost: 400000, rarity: 'Mythic', chance: 0.0005, icon: '🍍' },
+            'Rhino Toasterino': { mps: 2100, cost: 450000, rarity: 'Mythic', chance: 0.0005, icon: '🦏' },
+            'Bombardiro Crocodilo': { mps: 2500, cost: 500000, rarity: 'Mythic', chance: 0.0005, icon: '🐊' },
+            'Bombombini Gusini': { mps: 5000, cost: 1000000, rarity: 'Mythic', chance: 0.0005, icon: '🦆' },
+            'Cavallo Virtuso': { mps: 7500, cost: 2500000, rarity: 'Mythic', chance: 0.0005, icon: '🐎' },
+            'Gorillo Watermelondrillo': { mps: 8000, cost: 3000000, rarity: 'Mythic', chance: 0.0005, icon: '🦍' },
+            'Avocadorilla': { mps: 7500, cost: 2000000, rarity: 'Mythic', chance: 0.0005, icon: '🥑' },
+            'Tob Tobi Tobi': { mps: 8500, cost: 3500000, rarity: 'Mythic', chance: 0.0005, icon: '🐒' },
+            'Ganganzelli Trulala': { mps: 9000, cost: 4000000, rarity: 'Mythic', chance: 0.0005, icon: '🦢' },
+            'Te Te Te Sahur': { mps: 9500, cost: 2500000, rarity: 'Mythic', chance: 0.0005, icon: '🎷' },
+            'Tracoducotulu Delapeladustuz': { mps: 12000, cost: 3000000, rarity: 'Mythic', chance: 0.0005, icon: '🦖' },
+            'Spioniro Golubiro': { mps: 3500, cost: 750000, rarity: 'Mythic Lucky', chance: 0.0001, icon: '🕵️' },
+            'Zibra Zubra Zibralini': { mps: 6000, cost: 1000000, rarity: 'Mythic Lucky', chance: 0.0001, icon: '🦓' },
+            'Tigrilini Watermelini': { mps: 6500, cost: 1000000, rarity: 'Mythic Lucky', chance: 0.0001, icon: '🐯' },
+            'Coco Elefanto': { mps: 10000, cost: 5000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🐘' },
+            'Girafa Celestre': { mps: 20000, cost: 7500000, rarity: 'Brainrot God', chance: 0.00005, icon: '🦒' },
+            'Gattatino Nyanino': { mps: 35000, cost: 7500000, rarity: 'Brainrot God', chance: 0.00005, icon: '🐈' },
+            'Matteo': { mps: 50000, cost: 10000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🧑' },
+            'Tralalero Tralala': { mps: 50000, cost: 10000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🎤' },
+            'Espresso Signora': { mps: 70000, cost: 25000000, rarity: 'Brainrot God', chance: 0.00005, icon: '☕' },
+            'Odin Din Din Dun': { mps: 75000, cost: 15000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🧠' },
+            'Statutino Libertino': { mps: 75000, cost: 20000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🗽' },
+            'Trenostruzzo Turbo 3000': { mps: 150000, cost: 25000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🚂' },
+            'Ballerino Lololo': { mps: 200000, cost: 35000000, rarity: 'Brainrot God', chance: 0.00005, icon: '💃' },
+            'Los Orcalitos': { mps: 235000, cost: 45000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🐳' },
+            'Tralalita Tralala': { mps: 100000, cost: 20000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🎶' },
+            'Urubini Flamenguini': { mps: 150000, cost: 30000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🦜' },
+            'Trigoligre Frutonni': { mps: 60000, cost: 15000000, rarity: 'Brainrot God Lucky', chance: 0.00001, icon: '🐅' },
+            'Orcalero Orcala': { mps: 100000, cost: 15000000, rarity: 'Brainrot God Lucky', chance: 0.00001, icon: '🐋' },
+            'Bulbito Bandito Traktorito': { mps: 200000, cost: 25000000, rarity: 'Brainrot God Lucky', chance: 0.00001, icon: '🚜' },
+            'Los Crocodillitos': { mps: 55000, cost: 12500000, rarity: 'Brainrot God', chance: 0.00005, icon: '🐊' },
+            'Piccione Macchina': { mps: 225000, cost: 40000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🐦' },
+            'Trippi Troppi Troppa Trippa': { mps: 175000, cost: 30000000, rarity: 'Brainrot God', chance: 0.00005, icon: '🎵' },
+            'Los Tungtungtungcitos': { mps: 210000, cost: 37500000, rarity: 'Brainrot God', chance: 0.00005, icon: '🥁' },
+            'Tukanno Bananno': { mps: 100000, cost: 22500000, rarity: 'Brainrot God', chance: 0.00005, icon: '🦜' },
+            'La Vacca Staturno Saturnita': { mps: 250000, cost: 10000000, rarity: 'Secret', chance: 0.000005, icon: '🪐' },
+            'Chimpanzini Spiderini': { mps: 325000, cost: 100000000, rarity: 'Secret', chance: 0.000005, icon: '🕷️' },
+            'Los Tralaleritos': { mps: 500000, cost: 150000000, rarity: 'Secret', chance: 0.000005, icon: '🕺' },
+            'Las Tralaleritas': { mps: 650000, cost: 150000000, rarity: 'Secret', chance: 0.000005, icon: '💃' },
+            'Graipuss Medussi': { mps: 1000000, cost: 250000000, rarity: 'Secret', chance: 0.000005, icon: '🍇' },
+            'La Grande Combinasion': { mps: 10000000, cost: 1000000000, rarity: 'Secret', chance: 0.000005, icon: '🤝' },
+            'Nuclearo Dinossauro': { mps: 15000000, cost: 2500000000, rarity: 'Secret', chance: 0.000005, icon: '☢️' },
+            'Garama and Madundung': { mps: 50000000, cost: 10000000000, rarity: 'Secret', chance: 0.000005, icon: '🐉' },
+            'Tortuginni Dragonfruitini': { mps: 350000, cost: 500000000, rarity: 'Secret Lucky', chance: 0.000001, icon: '🐢' },
+            'Pot Hotspot': { mps: 2500000, cost: 500000000, rarity: 'Secret Lucky', chance: 0.000001, icon: '🔥' },
+            'Las Vaquitas Saturnitas': { mps: 750000, cost: 160000000, rarity: 'Secret', chance: 0.000005, icon: '🐄' },
+            'Chicleteira Bicicleteira': { mps: 3500000, cost: 750000000, rarity: 'Secret', chance: 0.000005, icon: '🚲' },
+            'Agarrini la Palini': { mps: 425000, cost: 80000000, rarity: 'Secret', chance: 0.000005, icon: '🧤' },
+            'Dragon Cannelloni': { mps: 100000000, cost: 100000000000, rarity: 'Secret', chance: 0.000005, icon: '🐲' },
+            'Los Combinasionas': { mps: 63700000, cost: 2000000000, rarity: 'Secret', chance: 0.000005, icon: '🎛️' },
+            'Karkerkar Kurkur': { mps: 2400000, cost: 100000000, rarity: 'Secret (admin)', chance: 0.000001, icon: '👻' },
+            'Los Hotspotsitos': { mps: 200000, cost: 300000000, rarity: 'Secret', chance: 0.000005, icon: '🔥' },
+            'Esok Sekolah': { mps: 30000000, cost: 750000000, rarity: 'Secret Lucky', chance: 0.000001, icon: '🏫' },
+            'Los Matteos': { mps: 300000, cost: 100000000, rarity: 'Secret', chance: 0.000005, icon: '🧑' },
+            'Secret Event Brainrot': { mps: 1000000, cost: 250000, rarity: 'Secret', chance: 0, icon: '⭐' },
+            'fusion_output': { mps: 0, cost: 0, rarity: 'Mystery Brainrot', chance: 0, icon: '❓'}
+        };
+
+        const fusionOutcomes = {
+            'common_fail': ['Talpa Di Fero', 'Svinina Bombardino'],
+            'common_win': ['Trippi Troppi', 'Tung Tung Tung Sahur'],
+            'epic_fail': ['Pipi Kiwi', 'Pipi Corni', 'Trippi Troppi'],
+            'epic_win': ['Cappuccino Assassino', 'Brr Brr Patapim', 'Trulimero Trulicina'],
+            'legendary_fail': ['Cacto Hipopotamo', 'Ta Ta Ta Ta Sahur'],
+            'legendary_win': ['Ballerina Cappuccina', 'Chef Crabracadabra'],
+            'mythic_fail': ['Brri Brri Bicus Dicus Bombicus', 'Avocadini Guffo'],
+            'mythic_win': ['Gorillo Watermelondrillo', 'Avocadorilla', 'Tob Tobi Tobi'],
+            'secret_fail': ['Los Orcalitos', 'Tralalita Tralala'],
+            'secret_win': ['Garama and Madundung', 'Tortuginni Dragonfruitini', 'Pot Hotspot'],
+        };
+        
+        const brainrotGods = Object.keys(brainrotTypes).filter(name => brainrotTypes[name].rarity === 'Brainrot God');
+        const secrets = Object.keys(brainrotTypes).filter(name => brainrotTypes[name].rarity.includes('Secret') && brainrotTypes[name].rarity !== 'Secret (admin)');
+        const buyableTiers = Object.keys(brainrotTypes).filter(name => brainrotTypes[name].chance > 0);
+        const rarityColors = {
+            'Common': '#8c8c8c', 'Rare': '#2563eb', 'Epic': '#a855f7', 'Legendary': '#eab308', 
+            'Mythic': '#f43f5e', 'Brainrot God': '#ef4444', 'Secret': '#3b82f6', 
+            'Mythic Lucky': '#16a34a', 'Brainrot God Lucky': '#00ff00', 'Secret Lucky': '#00ffff',
+            'Mystery Brainrot': '#e4e4e7'
+        };
+
+        // --- Helper Functions ---
+        const formatNumber = (num) => {
+            if (num >= 1000000000000) return (num / 1000000000000).toFixed(2).replace(/\.00$/, '') + 'T';
+            if (num >= 1000000000) return (num / 1000000000).toFixed(2).replace(/\.00$/, '') + 'B';
+            if (num >= 1000000) return (num / 1000000).toFixed(2).replace(/\.00$/, '') + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(2).replace(/\.00$/, '') + 'K';
+            return num.toFixed(2);
+        };
+
+        const showModal = (message) => {
+            modalMessage.textContent = message;
+            modal.classList.remove('hidden');
+        };
+
+        // --- Core Game Functions ---
+        const updateUI = () => {
+            moneyCounter.textContent = formatNumber(money);
+            mpsCounter.textContent = formatNumber(moneyPerSecond * moneyMultiplier);
+            costDisplay.textContent = `Next Brain Rot will cost $${formatNumber(brainrotCost)}.`;
+            rebirthCounter.textContent = rebirths;
+            rebirthButton.textContent = `Rebirth ($${formatNumber(rebirthCost)})`;
+            secretBuyButton.textContent = `Buy Secret Brain Rot ($${formatNumber(secretCost)})`;
+
+            if (money >= rebirthCost) {
+                rebirthButton.disabled = false;
+                rebirthButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                rebirthButton.classList.add('glow-button');
+            } else {
+                rebirthButton.disabled = true;
+                rebirthButton.classList.add('opacity-50', 'cursor-not-allowed');
+                rebirthButton.classList.remove('glow-button');
+            }
+            
+            // Check if luck buttons should be enabled
+            if (luckLevel === 1) {
+                luck2xButton.classList.remove('hidden');
+                luck4xButton.classList.remove('hidden');
+                luck2xTimerDisplay.textContent = '';
+                luck4xTimerDisplay.textContent = '';
+
+                if (money >= 500000) {
+                    luck2xButton.disabled = false;
+                    luck2xButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    luck2xButton.disabled = true;
+                    luck2xButton.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+                if (money >= 1000000) {
+                    luck4xButton.disabled = false;
+                    luck4xButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    luck4xButton.disabled = true;
+                    luck4xButton.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            } else {
+                luck2xButton.disabled = true;
+                luck2xButton.classList.add('opacity-50', 'cursor-not-allowed');
+                luck4xButton.disabled = true;
+                luck4xButton.classList.add('opacity-50', 'cursor-not-allowed');
+                if (luckLevel === 2) {
+                    luck4xButton.classList.add('hidden');
+                } else if (luckLevel === 4) {
+                    luck2xButton.classList.add('hidden');
+                }
+            }
+        };
+
+        const renderBrainrotCollection = () => {
+            brainrotList.innerHTML = '';
+            for (const name in brainrotCollection) {
+                if (brainrotCollection[name] > 0) {
+                    const type = brainrotTypes[name];
+                    const item = document.createElement('div');
+                    item.classList.add('relative', 'brainrot-wrapper', 'text-4xl', 'p-2', 'rounded-lg', 'bg-gray-700', 'border', 'border-gray-600', 'cursor-pointer', 'brainrot-item');
+                    item.draggable = true;
+                    item.dataset.name = name;
+                    item.innerHTML = `
+                        <span class="tooltip">${type.rarity} ${name} (+${type.mps}/s)</span>
+                        <span class="rarity-${type.rarity.toLowerCase().replace(/ /g, '-')}">${type.icon}</span>
+                        <span class="absolute -bottom-2 -right-2 bg-gray-900 text-white text-xs rounded-full px-2 py-1">${brainrotCollection[name]}</span>
+                    `;
+                    item.addEventListener('dragstart', (e) => {
+                        e.dataTransfer.setData('text/plain', name);
+                    });
+                    item.addEventListener('click', () => {
+                        // This click handler will sell the item
+                        sellBrainrot(name);
+                    });
+                    brainrotList.appendChild(item);
+                }
+            }
+        };
+
+        const sellBrainrot = (name) => {
+            if (brainrotCollection[name] > 0) {
+                const type = brainrotTypes[name];
+                const sellValue = (type.cost || 10) * 0.75;
+                money += sellValue;
+                moneyPerSecond -= type.mps;
+                brainrotCollection[name]--;
+                updateUI();
+                renderBrainrotCollection();
+                drawChart();
+            }
+        };
+
+        const buyBrainrot = () => {
+            if (money >= brainrotCost) {
+                money -= brainrotCost;
+                
+                const random = Math.random();
+                let acquiredName;
+
+                if (luckLevel === 4) {
+                    if (random < 0.1) {
+                        acquiredName = secrets[Math.floor(Math.random() * secrets.length)];
+                    } else if (random < 0.1 + 0.35) {
+                        acquiredName = brainrotGods[Math.floor(Math.random() * brainrotGods.length)];
+                    }
+                } else if (luckLevel === 2) {
+                    if (random < 0.25) {
+                        acquiredName = brainrotGods[Math.floor(Math.random() * brainrotGods.length)];
+                    }
+                }
+                
+                if (!acquiredName) {
+                    let cumulativeChance = 0;
+                    for (const name of buyableTiers) {
+                        const brainrot = brainrotTypes[name];
+                        if (brainrot.chance) {
+                            cumulativeChance += brainrot.chance;
+                            if (random < cumulativeChance) {
+                                acquiredName = name;
+                                break;
+                            }
+                        }
+                    }
+                }
+                
+                if (acquiredName) {
+                    const acquiredType = brainrotTypes[acquiredName];
+                    moneyPerSecond += acquiredType.mps;
+                    brainrotCollection[acquiredName] = (brainrotCollection[acquiredName] || 0) + 1;
+                    showModal(`You got a ${acquiredType.rarity} Brain Rot: ${acquiredName}!`);
+                }
+                
+                brainrotCost *= 1.05;
+                updateUI();
+                renderBrainrotCollection();
+                drawChart();
+            } else {
+                showModal("Not enough money to buy Brain Rot!");
+            }
+        };
+        
+        const buyLuckUpgrade = (level) => {
+            const cost = level === 2 ? 500000 : 1000000;
+            if (money >= cost && luckLevel === 1) {
+                money -= cost;
+                luckLevel = level;
+                
+                clearTimeout(luckTimer);
+                let timeLeft = 180;
+                
+                // Update the correct timer display
+                const timerDisplay = level === 2 ? luck2xTimerDisplay : luck4xTimerDisplay;
+                timerDisplay.textContent = `Active: ${Math.floor(timeLeft / 60)}:${('0' + (timeLeft % 60)).slice(-2)}`;
+                
+                luckTimer = setInterval(() => {
+                    timeLeft--;
+                    timerDisplay.textContent = `Active: ${Math.floor(timeLeft / 60)}:${('0' + (timeLeft % 60)).slice(-2)}`;
+                    if (timeLeft <= 0) {
+                        clearInterval(luckTimer);
+                        luckLevel = 1;
+                        timerDisplay.textContent = '';
+                        updateUI();
+                    }
+                }, 1000);
+                
+                updateUI();
+            } else {
+                showModal("You can't buy this right now!");
+            }
+        };
+
+        const buySecretBrainrot = () => {
+            if (secretBuyButton.disabled === false && money >= secretCost) {
+                money -= secretCost;
+                const secretRot = brainrotTypes['Secret Event Brainrot'];
+                moneyPerSecond += secretRot.mps;
+                brainrotCollection['Secret Event Brainrot'] = (brainrotCollection['Secret Event Brainrot'] || 0) + 1;
+                
+                secretCost *= 2; // Secret cost doubles after each purchase
+
+                updateUI();
+                renderBrainrotCollection();
+                drawChart();
+                
+                endSecretEvent();
+            } else {
+                showModal("You cannot afford this or the event is not active!");
+            }
+        };
+        
+        const endSecretEvent = () => {
+            clearInterval(secretTimerInterval);
+            secretTimeLeft = 180;
+            secretTimerDisplay.textContent = `Next Secret in: 3:00`;
+            secretBuyButton.disabled = true;
+            secretBuyButton.classList.add('opacity-50', 'unavailable', 'cursor-not-allowed');
+            secretBuyButton.classList.remove('secret-button', 'glow-button');
+            startSecretTimer();
+        };
+
+        const rebirth = () => {
+            if (money >= rebirthCost) {
+                rebirths++;
+                moneyMultiplier += 0.1;
+                rebirthCost *= 5; // Rebirth cost increases
+                money = 100;
+                moneyPerSecond = 0;
+                brainrotCost = 50;
+                brainrotCollection = {};
+                luckLevel = 1;
+                
+                // Reset luck timers if they were active
+                clearTimeout(luckTimer);
+                luck2xButton.classList.remove('hidden');
+                luck4xButton.classList.remove('hidden');
+                luck2xTimerDisplay.textContent = '';
+                luck4xTimerDisplay.textContent = '';
+
+                // Reset fuse machine
+                fuseItems = [];
+                fuseSlots.forEach(slot => {
+                    slot.innerHTML = '';
+                    slot.dataset.name = '';
+                });
+                checkFuseButton();
+
+                showModal(`Rebirth successful! You now have a ${formatNumber(moneyMultiplier * 100)}% money multiplier.`);
+                updateUI();
+                renderBrainrotCollection();
+                drawChart();
+            } else {
+                showModal(`You need $${formatNumber(rebirthCost)} to Rebirth.`);
+            }
+        };
+
+        // --- Fuse Machine Logic ---
+        const checkFuseButton = () => {
+            if (fuseItems.length === 4) {
+                fuseButton.disabled = false;
+                fuseButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                fuseButton.disabled = true;
+                fuseButton.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        };
+
+        const fuseBrainrot = () => {
+            if (fuseItems.length < 4) return;
+
+            let allRarities = fuseItems.map(name => brainrotTypes[name].rarity);
+            let fusionRarity = 'Common';
+            let outcomeGroup = 'common_fail';
+            
+            // Check for fusion rarity
+            const allSameRarity = allRarities.every(rarity => rarity === allRarities[0]);
+
+            if (allSameRarity) {
+                fusionRarity = allRarities[0];
+                switch (fusionRarity) {
+                    case 'Common':
+                        outcomeGroup = 'rare';
+                        break;
+                    case 'Rare':
+                        outcomeGroup = 'epic';
+                        break;
+                    case 'Epic':
+                        outcomeGroup = 'legendary';
+                        break;
+                    case 'Legendary':
+                        outcomeGroup = 'mythic';
+                        break;
+                    case 'Mythic':
+                        outcomeGroup = 'brainrot_god';
+                        break;
+                    case 'Brainrot God':
+                        outcomeGroup = 'secret';
+                        break;
+                    default:
+                        // Fallback to lower rarity on a mix or unknown
+                        fusionRarity = 'Common';
+                        outcomeGroup = 'common';
+                        break;
+                }
+            }
+            
+            // 75% chance to succeed, 25% chance to fail
+            const success = Math.random() < 0.75;
+            const outcomeKey = success ? `${outcomeGroup}_win` : `${outcomeGroup}_fail`;
+            const outcomeList = fusionOutcomes[outcomeKey] || fusionOutcomes['common_fail'];
+            const newBrainrotName = outcomeList[Math.floor(Math.random() * outcomeList.length)];
+            const newBrainrot = brainrotTypes[newBrainrotName];
+
+            // Remove fused items from collection
+            fuseItems.forEach(name => {
+                brainrotCollection[name]--;
+                moneyPerSecond -= brainrotTypes[name].mps;
+            });
+
+            // Add new fused item
+            brainrotCollection[newBrainrotName] = (brainrotCollection[newBrainrotName] || 0) + 1;
+            moneyPerSecond += newBrainrot.mps;
+            
+            // Update UI and show result
+            fuseOutput.textContent = `Fusion Result: ${newBrainrot.icon} ${newBrainrotName}`;
+            fuseOutput.classList.remove('hidden');
+            setTimeout(() => { fuseOutput.classList.add('hidden'); }, 3000);
+            
+            // Clear slots and items
+            fuseItems = [];
+            fuseSlots.forEach(slot => slot.innerHTML = '');
+            checkFuseButton();
+            renderBrainrotCollection();
+            updateUI();
+            drawChart();
+            showModal(`Your fusion was a ${success ? 'success' : 'failure'}! You got a ${newBrainrot.rarity} Brain Rot: ${newBrainrotName}.`);
+        };
+
+        // --- Drag and Drop for Fuse Machine ---
+        fuseSlots.forEach(slot => {
+            slot.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                e.currentTarget.classList.add('hover-active');
+            });
+            slot.addEventListener('dragleave', (e) => {
+                e.currentTarget.classList.remove('hover-active');
+            });
+            slot.addEventListener('drop', (e) => {
+                e.preventDefault();
+                e.currentTarget.classList.remove('hover-active');
+                if (e.currentTarget.children.length === 0) {
+                    const brainrotName = e.dataTransfer.getData('text/plain');
+                    if (brainrotCollection[brainrotName] > 0) {
+                        const brainrot = brainrotTypes[brainrotName];
+                        const itemElement = document.createElement('div');
+                        itemElement.classList.add('brainrot-item', 'text-4xl');
+                        itemElement.innerHTML = `<span class="rarity-${brainrot.rarity.toLowerCase().replace(/ /g, '-')}">${brainrot.icon}</span>`;
+                        
+                        e.currentTarget.appendChild(itemElement);
+                        e.currentTarget.dataset.name = brainrotName;
+                        fuseItems.push(brainrotName);
+
+                        // Decrease the count in the inventory, but don't remove the item entirely
+                        brainrotCollection[brainrotName]--;
+                        renderBrainrotCollection();
+
+                        checkFuseButton();
+                    }
+                }
+            });
+        });
+
+        // --- UI Generation Functions ---
+        const generateBrainrotIndex = () => {
+            brainrotIndex.innerHTML = '';
+            const allRarities = Object.keys(rarityColors);
+            allRarities.forEach(rarity => {
+                const title = document.createElement('div');
+                title.classList.add('col-span-1', 'sm:col-span-2', 'md:col-span-3', 'text-xl', 'font-bold', `rarity-${rarity.toLowerCase().replace(/ /g, '-')}`, 'mt-4', 'mb-2');
+                title.textContent = rarity;
+                brainrotIndex.appendChild(title);
+
+                const itemsByRarity = Object.keys(brainrotTypes).filter(name => brainrotTypes[name].rarity === rarity);
+                itemsByRarity.forEach(name => {
+                    const brainrot = brainrotTypes[name];
+                    const item = document.createElement('div');
+                    item.classList.add('bg-gray-800', 'p-3', 'rounded-lg', 'border', 'border-gray-600', 'flex', 'items-center', 'space-x-2');
+                    item.innerHTML = `
+                        <span class="text-2xl">${brainrot.icon}</span>
+                        <div>
+                            <p class="font-bold text-sm">${name}</p>
+                            <p class="text-xs text-gray-400">MPS: ${brainrot.mps}</p>
+                        </div>
+                    `;
+                    brainrotIndex.appendChild(item);
+                });
+            });
+        };
+
+        const drawChart = () => {
+            const rarityCounts = {};
+            Object.values(brainrotTypes).forEach(type => {
+                rarityCounts[type.rarity] = 0;
+            });
+            for (const name in brainrotCollection) {
+                const rarity = brainrotTypes[name].rarity;
+                rarityCounts[rarity] = (rarityCounts[rarity] || 0) + brainrotCollection[name];
+            }
+
+            const rarities = Object.keys(rarityCounts).filter(rarity => rarityCounts[rarity] > 0);
+            const counts = rarities.map(rarity => rarityCounts[rarity]);
+            const totalItems = counts.reduce((a, b) => a + b, 0);
+            const maxCount = Math.max(...counts, 1);
+            
+            ctx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+            
+            const barWidth = chartCanvas.width / (rarities.length * 2);
+            const barSpacing = barWidth / 2;
+
+            for (let i = 0; i < rarities.length; i++) {
+                const rarity = rarities[i];
+                const count = counts[i];
+                const barHeight = (count / maxCount) * chartCanvas.height * 0.8;
+                const x = i * (barWidth + barSpacing) + barSpacing;
+                const y = chartCanvas.height - barHeight;
+
+                ctx.fillStyle = rarityColors[rarity] || '#ffffff';
+                ctx.fillRect(x, y, barWidth, barHeight);
+            }
+
+            chartLegend.innerHTML = rarities.map(rarity => {
+                const count = rarityCounts[rarity];
+                return `<span style="color: ${rarityColors[rarity]};">&#9632; ${rarity} (${count})</span>`;
+            }).join('');
+        };
+
+        // --- Secret Timer Logic ---
+        const startSecretTimer = () => {
+            secretTimerInterval = setInterval(() => {
+                secretTimeLeft--;
+                const minutes = Math.floor(secretTimeLeft / 60);
+                const seconds = secretTimeLeft % 60;
+                secretTimerDisplay.textContent = `Next Secret in: ${minutes}:${('0' + seconds).slice(-2)}`;
+
+                if (secretTimeLeft <= 0) {
+                    clearInterval(secretTimerInterval);
+                    secretTimerDisplay.textContent = `Secret Event Active!`;
+                    secretBuyButton.disabled = false;
+                    secretBuyButton.classList.remove('opacity-50', 'unavailable', 'cursor-not-allowed');
+                    secretBuyButton.classList.add('secret-button', 'glow-button');
+                    
+                    setTimeout(endSecretEvent, 15000); // Event lasts for 15 seconds
+                }
+            }, 1000);
+        };
+        
+        // --- Event Listeners ---
+        const init = () => {
+            buyButton.addEventListener('click', buyBrainrot);
+            rebirthButton.addEventListener('click', rebirth);
+            luck2xButton.addEventListener('click', () => buyLuckUpgrade(2));
+            luck4xButton.addEventListener('click', () => buyLuckUpgrade(4));
+            secretBuyButton.addEventListener('click', buySecretBrainrot);
+            fuseButton.addEventListener('click', fuseBrainrot);
+            modalCloseButton.addEventListener('click', () => modal.classList.add('hidden'));
+
+            // Main game loop
+            setInterval(() => {
+                money += moneyPerSecond * moneyMultiplier;
+                updateUI();
+            }, 1000);
+
+            // Initial setup
+            updateUI();
+            generateBrainrotIndex();
+            drawChart();
+            startSecretTimer();
+        };
+
+        // Run the game
+        window.onload = init;
+    </script>
+</body>
+</html>
